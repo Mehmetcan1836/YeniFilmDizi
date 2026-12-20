@@ -1,0 +1,262 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPosterKey(value) {
+      return value is string && value.size() <= 500;
+    }
+
+    // Validation blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'bio', 'preferredTheme',
+          'preferredAudio', 'autoPlayNext', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'bio', 'preferredTheme',
+          'preferredAudio', 'autoPlayNext', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && data.bio is string
+        && data.bio.size() <= 240
+        && data.preferredTheme in ['dark', 'light']
+        && data.preferredAudio in ['dublaj', 'altyazi']
+        && data.autoPlayNext is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: SavedMediaItem (watchlist & favorites)
+    function isValidSavedMediaItem(data, userId, itemId) {
+      return data.keys().hasAll([
+          'userId', 'mediaId', 'mediaType', 'title',
+          'posterKey', 'year', 'rating', 'audioType', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'mediaId', 'mediaType', 'title',
+          'posterKey', 'year', 'rating', 'audioType', 'createdAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.mediaId)
+        && data.mediaId.size() <= 64
+        && data.mediaType in ['movie', 'tv', 'anime']
+        && itemId == (data.mediaType + '_' + data.mediaId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && isValidPosterKey(data.posterKey)
+        && data.year is int
+        && data.year >= 1900
+        && data.year <= 2100
+        && (data.rating is int || data.rating is float)
+        && data.rating >= 0
+        && data.rating <= 10
+        && data.audioType in ['dublaj', 'altyazi', 'both']
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: WatchHistoryEntry
+    function isValidWatchHistoryEntry(data, userId, itemId) {
+      return data.keys().hasAll([
+          'userId', 'mediaId', 'mediaType', 'title', 'posterKey',
+          'year', 'rating', 'seasonNumber', 'episodeNumber', 'episodeTitle',
+          'progressSeconds', 'durationSeconds', 'progressPercent',
+          'audioMode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'mediaId', 'mediaType', 'title', 'posterKey',
+          'year', 'rating', 'seasonNumber', 'episodeNumber', 'episodeTitle',
+          'progressSeconds', 'durationSeconds', 'progressPercent',
+          'audioMode', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.mediaId)
+        && data.mediaId.size() <= 64
+        && data.mediaType in ['movie', 'tv', 'anime']
+        && itemId == (data.mediaType + '_' + data.mediaId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && isValidPosterKey(data.posterKey)
+        && data.year is int
+        && data.year >= 1900
+        && data.year <= 2100
+        && (data.rating is int || data.rating is float)
+        && data.rating >= 0
+        && data.rating <= 10
+        && data.seasonNumber is int
+        && data.seasonNumber >= 0
+        && data.seasonNumber <= 100
+        && data.episodeNumber is int
+        && data.episodeNumber >= 0
+        && data.episodeNumber <= 5000
+        && data.episodeTitle is string
+        && data.episodeTitle.size() <= 160
+        && (data.progressSeconds is int || data.progressSeconds is float)
+        && data.progressSeconds >= 0
+        && data.progressSeconds <= 86400
+        && (data.durationSeconds is int || data.durationSeconds is float)
+        && data.durationSeconds >= 0
+        && data.durationSeconds <= 86400
+        && (data.progressPercent is int || data.progressPercent is float)
+        && data.progressPercent >= 0
+        && data.progressPercent <= 100
+        && data.audioMode in ['dublaj', 'altyazi']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-only user profile (no list allowed to prevent enumeration)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'bio', 'preferredTheme', 'preferredAudio', 'autoPlayNext', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Watchlist subcollection
+      match /watchlist/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidSavedMediaItem(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidSavedMediaItem(incoming(), userId, itemId)
+          && incoming().userId == existing().userId
+          && incoming().mediaId == existing().mediaId
+          && incoming().mediaType == existing().mediaType
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'posterKey', 'year', 'rating', 'audioType'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // Favorites subcollection
+      match /favorites/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidSavedMediaItem(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidSavedMediaItem(incoming(), userId, itemId)
+          && incoming().userId == existing().userId
+          && incoming().mediaId == existing().mediaId
+          && incoming().mediaType == existing().mediaType
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'posterKey', 'year', 'rating', 'audioType'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // Watch history & Continue Watching subcollection
+      match /history/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidWatchHistoryEntry(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidWatchHistoryEntry(incoming(), userId, itemId)
+          && incoming().userId == existing().userId
+          && incoming().mediaId == existing().mediaId
+          && incoming().mediaType == existing().mediaType
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'posterKey', 'year', 'rating',
+              'seasonNumber', 'episodeNumber', 'episodeTitle',
+              'progressSeconds', 'durationSeconds', 'progressPercent',
+              'audioMode', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+    }
+  }
+}

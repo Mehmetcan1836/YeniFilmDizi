@@ -1,0 +1,250 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and streaming preferences owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document path."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public display name shown in the header and profile."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short personal bio."
+        },
+        "preferredTheme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred UI color theme."
+        },
+        "preferredAudio": {
+          "type": "string",
+          "enum": ["dublaj", "altyazi"],
+          "description": "Preferred default audio/subtitle option."
+        },
+        "autoPlayNext": {
+          "type": "boolean",
+          "description": "Automatically play the next episode when the current one ends."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set once on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every modification."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "bio",
+        "preferredTheme",
+        "preferredAudio",
+        "autoPlayNext",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedMediaItem": {
+      "title": "SavedMediaItem",
+      "description": "Watchlist or favorite movie, TV show, or anime record owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID."
+        },
+        "mediaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Stable identifier for the media item."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["movie", "tv", "anime"],
+          "description": "Category of the media title."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Display title."
+        },
+        "posterKey": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional poster URL or built-in artwork key."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Release year."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Rating score from 0 to 10."
+        },
+        "audioType": {
+          "type": "string",
+          "enum": ["dublaj", "altyazi", "both"],
+          "description": "Available audio/subtitle configuration."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": [
+        "userId",
+        "mediaId",
+        "mediaType",
+        "title",
+        "posterKey",
+        "year",
+        "rating",
+        "audioType",
+        "createdAt"
+      ]
+    },
+    "WatchHistoryEntry": {
+      "title": "WatchHistoryEntry",
+      "description": "Tracks watch progress and last watched episode for Continue Watching.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID."
+        },
+        "mediaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Stable identifier for the media item."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["movie", "tv", "anime"],
+          "description": "Category of the media title."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Display title."
+        },
+        "posterKey": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional poster URL or built-in artwork key."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Release year."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Rating score from 0 to 10."
+        },
+        "seasonNumber": {
+          "type": "integer",
+          "description": "Last watched season number (0 for movies)."
+        },
+        "episodeNumber": {
+          "type": "integer",
+          "description": "Last watched episode number (0 for movies)."
+        },
+        "episodeTitle": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional episode title."
+        },
+        "progressSeconds": {
+          "type": "number",
+          "description": "Playback position in seconds."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Total duration in seconds."
+        },
+        "progressPercent": {
+          "type": "number",
+          "description": "Completion percentage from 0 to 100."
+        },
+        "audioMode": {
+          "type": "string",
+          "enum": ["dublaj", "altyazi"],
+          "description": "Selected playback audio mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first watch."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of most recent progress update."
+        }
+      },
+      "required": [
+        "userId",
+        "mediaId",
+        "mediaType",
+        "title",
+        "posterKey",
+        "year",
+        "rating",
+        "seasonNumber",
+        "episodeNumber",
+        "episodeTitle",
+        "progressSeconds",
+        "durationSeconds",
+        "progressPercent",
+        "audioMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document storing preferences and bio."
+    },
+    "/users/{userId}/watchlist/{itemId}": {
+      "schema": { "$ref": "#/entities/SavedMediaItem" },
+      "description": "User's private watchlist items."
+    },
+    "/users/{userId}/favorites/{itemId}": {
+      "schema": { "$ref": "#/entities/SavedMediaItem" },
+      "description": "User's private favorite items."
+    },
+    "/users/{userId}/history/{itemId}": {
+      "schema": { "$ref": "#/entities/WatchHistoryEntry" },
+      "description": "User's private watch history and continue-watching state."
+    }
+  }
+}
